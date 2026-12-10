@@ -1,0 +1,17 @@
+[package]
+name = "maxipst"
+version = "0.1.0"
+compiler = "0.13.0"
+entrypoint = "lib.typ"
+authors = ["MaxforCherubim"]
+license = "MIT"
+description = "中文报告排版的 Typst 模板（基于 haxipst）：A4、目录、三线表、图表中文题注、圈号脚注。"
+repository = "https://github.com/MaxforCherubim/maxipst"
+keywords = ["template", "report", "chinese", "cjk", "zh"]
+categories = ["report"]
+exclude = ["*.pdf"]
+
+[template]
+path = "template"
+entrypoint = "main.typ"
+thumbnail = "thumbnail.png"

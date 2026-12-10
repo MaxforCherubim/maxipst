@@ -1,0 +1,11 @@
+# 本地私有文件（不发布）
+/report.typ
+/report.pdf
+
+# 编译产物
+*.pdf
+
+# 系统垃圾文件
+.DS_Store
+Thumbs.db
+desktop.ini
