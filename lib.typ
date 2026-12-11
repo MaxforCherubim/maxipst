@@ -134,6 +134,15 @@
     text(size: font-size)[#h(0em)]
   }
 
+  show quote.where(block: true): it => {
+    it
+    text(size: font-size)[#v(
+        0em,
+        weak: true,
+      )]
+    text(size: font-size)[#h(0em)]
+  }
+
   show terms: it => {
     it
     text(size: font-size)[#v(
@@ -581,6 +590,10 @@
           align(right)[——#it.attribution]
         }
       ]
+      // 引文块结束后补一个隐形元素，让下一段（如「AI 的调整：」）恢复正文首行缩进。
+      // 机制同 better-indent：block 后 Typst 不给下一段缩进，需要人为续上段落流。
+      text(size: font-size)[#v(0em, weak: true)]
+      text(size: font-size)[#h(0em)]
     }
 
     // 代码块：codly 语法高亮 + 行号；不挂 codly-languages，不显示语言标签。
