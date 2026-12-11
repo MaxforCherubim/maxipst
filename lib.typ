@@ -32,7 +32,7 @@
 //   - 目录自然排在标题下方、正文紧跟目录，不强制分页（需要三页分离时才传 toc-break: true）。
 //   - 标题编号：一级 "1."，二级及以下 "1.1"（末级不带点）。
 //   - 列表：序号/符号从 2em 处起排（含序号一起缩进两字），折行与序号后的正文对齐。
-//   - 引文（block quote）：楷体，左右各缩进 2em，引文内首行缩进 2em。
+//   - 引文（block quote）：楷体 + 左侧竖线；段落与硬换行后的行都首行缩进 2em。
 //   - 代码块：codly 语法高亮 + 行号 + 语言标签（codly-languages）。
 
 // 代码高亮：codly 负责语法着色、行号与语言标签；codly-languages 提供语言名与图标。
@@ -188,19 +188,6 @@
     text(size: font-size)[#h(0em)]
   }
 
-  show quote.where(block: true): it => {
-    text(size: font-size)[#v(
-        spacing,
-        weak: true,
-      )]
-    it
-    text(size: font-size)[#v(
-        0em,
-        weak: true,
-      )]
-    text(size: font-size)[#h(0em)]
-  }
-
   show outline: it => {
     set par(first-line-indent: 0em)
     it
@@ -331,21 +318,9 @@
     ],
   )
 
-  // inline code style
-  show raw.where(block: false): it => {
-    set text(font: font-mono)
-    box(
-      fill: luma(240),
-      inset: (
-        x: 3pt,
-        y: 0pt,
-      ),
-      outset: (
-        y: 3pt,
-      ),
-      radius: 2pt,
-    )[#it]
-  }
+  // inline code style：只换等宽字体，不加填充盒。
+  // 填充盒（box/highlight）会让跨行的长代码把后续文字挤到第一行末尾，造成错位。
+  show raw.where(block: false): set text(font: font-mono, size: 0.92em, fill: luma(70))
 
   // code block style：底纹/行号/语言标签由 report 里的 codly 处理；
   // 这里只钉等宽字体（含 CJK 回退），避免中文在 code 里回落到比例字体。
@@ -593,32 +568,39 @@
       }
     }
 
-    // 引文（block quote）：中文传统排法——用楷体区别于正文宋体，左右各缩进两个字；
-    // 引文内段落仍按正文首行缩进两个字，署名右对齐并前置破折号。
+    // 引文（block quote）：楷体 + 左侧竖线；每个段落、以及每个硬换行（\）后的行
+    // 都按正文首行缩进两个字，不做整块左右缩进。
     #show quote.where(block: true): it => {
       set text(font: report-font-kaishu)
       block(
         width: 100%,
-        inset: (left: 2em, right: 2em),
-        above: 0.8em,
-        below: 0.8em,
+        stroke: (left: 2.5pt + luma(175)),
+        inset: (left: 1em, right: 0.5em, top: 0.15em, bottom: 0.15em),
+        above: spacing,
+        below: spacing,
       )[
         // 必须在代码块里 set：直接写在内容块里不会作用到已有的 it.body 段落。
         // all: true —— 引文首段前面是块边界，all: false 时不会缩进。
         #{
-          set par(first-line-indent: (amount: indent, all: true))
+          set par(first-line-indent: (amount: indent, all: true), spacing: spacing)
+          show linebreak: it => it + h(indent)
           it.body
         }
         #if it.attribution != none {
-          v(0.3em, weak: true)
+          v(0.4em, weak: true)
           align(right)[——#it.attribution]
         }
       ]
     }
 
     // 代码块：codly 语法高亮 + 行号 + 语言标签（语言名与图标来自 codly-languages）。
-    // 未标注语言的代码块不显示标签；等宽字体与 CJK 回退在 resume 里统一设置。
+    // lang-position 把语言标签放到左上角；aliases 把 Typst 未内置语法的语言映射到
+    // 相近语法（例如 pwsh/powershell → bash），标签仍显示原语言名。
     #show: codly.lang-set_(languages: codly-languages)
+    #show: codly.set_(
+      lang-position: top + left,
+      aliases: ("pwsh": "bash", "powershell": "bash", "ps1": "bash"),
+    )
     #show raw.where(block: true): codly.new
     #if toc {
       if toc-break {
@@ -670,7 +652,7 @@
 //   inset      单元格内边距
 //   header-fill 表头底色
 //   rule / header-rule  顶线、底线 / 表头线粗细
-//   group-digits  千分位：none（默认，原样输出）/ true（三位分组）/ false（去掉已有分组）
+//   group-digits  千分位：false（默认，不加）/ true（加）/ none（原样不动）
 //   group-separator 千分位符号，默认 ","
 //
 // 千分位只作用于「数字、纯数字字符串」；内容（table.cell、混排文字）原样保留。
@@ -723,7 +705,7 @@
   header-fill: luma(243),
   rule: 0.8pt,
   header-rule: 0.45pt,
-  group-digits: none,
+  group-digits: false,
   group-separator: ",",
 ) = {
   set text(size: size)

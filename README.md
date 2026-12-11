@@ -16,9 +16,11 @@
   正文紧跟目录（需要三页分离时传 `toc-break: true`）。
 - **列表**：序号或符号从 2em 处起排（含序号一起缩进两个字）；序号占固定宽度一列，
   折行与序号后的正文对齐。
-- **引文**：`quote(block: true)` 使用楷体、左右各缩进两个字，引文内首行缩进两个字，署名右对齐。
+- **引文**：`quote(block: true)` 使用楷体 + 左侧竖线，每个段落与硬换行后的行都首行缩进
+  两个字，不做整块左右缩进。
 - **代码高亮**：基于 [codly](https://typst.app/universe/package/codly/)，按代码块标注的语言着色，
-  右上角显示语言标签，左侧显示行号；中文注释配等宽 CJK 回退字体。
+  左上角显示语言标签，左侧显示行号；中文注释配等宽 CJK 回退字体。Typst 内置语法高亮不支持
+  PowerShell，模板把 `pwsh` / `powershell` 自动映射到 bash 语法着色（标签仍显示 pwsh）。
 - **图表**：表格题注置顶，题注自动使用中文前缀“表”“图”，分隔符为全角空格。
 - **脚注**：圈号编号（①…⑳），注文序号与正文同号、悬挂缩进。
 - **组件**：`three-line-table()` 三线表（可选千分位）、`format-number()` 数字格式化、
@@ -103,8 +105,8 @@ def hello(name: str) -> str:
 ```
 
 #quote(block: true)[
-  引文用楷体，左右各缩进两个字，引文内首行缩进两个字。
-  这是第二行，仍然与引文正文左缘对齐。
+  引文用楷体并加左侧竖线，段落与硬换行后的行都首行缩进两个字。
+  这是第二行，同样首行缩进。
 ]
 ```
 
@@ -138,7 +140,7 @@ def hello(name: str) -> str:
     header: ("项目", "数值"),
     rows: (("合计", "1234567"),),
     size: 9pt,                         // 表内字号
-    group-digits: true,                // 千分位：true 加 / false 去 / 不传原样
+    group-digits: true,                // 千分位：默认 false（不加）/ true（加）/ none（原样）
   ),
   caption: [三线表],
 )
@@ -147,9 +149,10 @@ def hello(name: str) -> str:
 `three-line-table` 支持 `columns`、`header-align`、`header-fill`、`inset`、`rule` 等参数，
 `rows` 里可混入 `table.cell(rowspan:)` 与 `table.hline()`。
 
-千分位只处理数字与纯数字字符串（`"1234567"`、`1234567`、`-9876543.21`），
-混排文字（`"≈ 1.2×10⁶"`、`"22:25–22:34"`）原样输出；单独格式化可调用
-`format-number(value, group: true, separator: ",")`。
+千分位默认关闭（`group-digits` 不传等同于 `false`，数字不加分隔符；`"1,234"` 这类
+已带分隔符的字符串会被去掉）。`true` 按三位分组，`none` 保持原样。只处理数字与纯数字字符串
+（`"1234567"`、`1234567`、`-9876543.21`），混排文字（`"≈ 1.2×10⁶"`、`"22:25–22:34"`）原样输出；
+单独格式化可调用 `format-number(value, group: true, separator: ",")`。
 
 ## 字体
 
