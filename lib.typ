@@ -35,9 +35,9 @@
 //   - 引文（block quote）：楷体 + 左侧竖线；段落与硬换行后的行都首行缩进 2em。
 //   - 代码块：codly 语法高亮 + 行号 + 语言标签（codly-languages）。
 
-// 代码高亮：codly 负责语法着色、行号与语言标签；codly-languages 提供语言名与图标。
+// 代码高亮：codly 负责语法着色、行号；不挂 codly-languages，避免出现语言标签。
+// 主题固定 thesis。
 #import "@preview/codly:2.0.0" as codly
-#import "@preview/codly-languages:0.1.8": codly-languages
 
 // ============ PDF 元数据 ============
 
@@ -538,33 +538,23 @@
     #show figure.where(kind: table): set figure.caption(separator: [　])
     #show figure.where(kind: image): set figure(supplement: [图])
     #show figure.where(kind: image): set figure.caption(separator: [　])
-    // 列表版式：序号/符号从 list-indent（默认 2em）处起排——即「含序号一起」缩进两个字；
-    // 序号占固定宽度的一列，正文紧接其后，折行与正文左缘对齐（悬挂缩进）。
+    // 列表版式：序号/符号从 list-indent（默认 2em）处起排——即「含序号一起」缩进两个字。
+    // 正文紧跟序号；折行回到页面左边界（无悬挂缩进），和普通段落的折行一致。
     #set par(justify: justify, first-line-indent: (amount: indent, all: false))
     #set list(indent: 0em, body-indent: 0em, spacing: 0.45em)
     #set enum(indent: 0em, body-indent: 0em, spacing: 0.45em)
     #let list-gap = 0.40em
     #show list: it => {
-      let mw = 1em
-      set par(
-        first-line-indent: 0em,
-        hanging-indent: list-indent + mw + list-gap,
-        spacing: spacing,
-      )
+      set par(first-line-indent: (amount: list-indent, all: false), spacing: spacing)
       let mark = list-marker
       for child in it.children {
-        par[#h(list-indent)#box(width: mw, align(left, mark))#h(list-gap)#child.body]
+        par[#mark#h(list-gap)#child.body]
       }
     }
     #show enum: it => {
-      let mw = 1em
-      set par(
-        first-line-indent: 0em,
-        hanging-indent: list-indent + mw + list-gap,
-        spacing: spacing,
-      )
+      set par(first-line-indent: (amount: list-indent, all: false), spacing: spacing)
       for (i, child) in it.children.enumerate() {
-        par[#h(list-indent)#box(width: mw, align(left, numbering(it.numbering, i + 1)))#h(list-gap)#child.body]
+        par[#numbering(it.numbering, i + 1)#h(list-gap)#child.body]
       }
     }
 
@@ -593,16 +583,12 @@
       ]
     }
 
-    // 代码块：codly 语法高亮 + 行号 + 语言标签（语言名与图标来自 codly-languages）。
-    // lang-position 把语言标签放到左上角；aliases 把 Typst 未内置语法的语言映射到
-    // 相近语法（例如 pwsh/powershell → bash），标签仍显示原语言名。
-    #show: codly.lang-set_(languages: codly-languages)
+    // 代码块：codly 语法高亮 + 行号；不挂 codly-languages，不显示语言标签。
+    // 主题固定 thesis；aliases 把 Typst 未内置语法的语言映射到相近语法（例如 pwsh → bash）。
     #show: codly.set_(
-      lang-position: top + left,
       aliases: ("pwsh": "bash", "powershell": "bash", "ps1": "bash"),
     )
-    // 边框：codly 本体只画底纹，没有描边；包一层 block 把语言标签与代码主体串成一个框。
-    // set block 作用于 codly 产生的网格，不吞内容。
+    // 边框：codly 本体只画底纹，没有描边；包一层 block 让代码块有个完整边框。
     #show: codly.line-set_(stroke: 0.6pt + luma(200), radius: 6pt)
     #show raw.where(block: true): codly.new
     #if toc {
@@ -657,12 +643,15 @@
 //   rule / header-rule  顶线、底线 / 表头线粗细
 //   group-digits  千分位：false（默认，不加）/ true（加）/ none（原样不动）
 //   group-separator 千分位符号，默认 ","
+//   round-unit    四舍五入到单位：none（默认，不改）/ 10000（万）/ 100000000（亿）；
+//                 返回字符串如 "1.23 万"。仅对纯数字生效。
 //
 // 千分位只作用于「数字、纯数字字符串」；内容（table.cell、混排文字）原样保留。
 #let format-number(
   value,
-  group: true,
+  group: false,
   separator: ",",
+  round-unit: none,
 ) = {
   let s = str(value)
   let cleaned = s
@@ -680,6 +669,14 @@
   if intpart.starts-with("-") or intpart.starts-with("+") {
     sign = intpart.slice(0, 1)
     intpart = intpart.slice(1)
+  }
+
+  // 四舍五入到单位：例如 1234567 → "123.46 万"；小数位保留两位。
+  if round-unit != none and round-unit > 1 {
+    let num = float(sign + intpart + frac)
+    let rounded = calc.round(num / round-unit * 100) / 100
+    let unit = if round-unit == 10000 { "万" } else if round-unit == 100000000 { "亿" } else { str(round-unit) }
+    return str(rounded) + " " + unit
   }
 
   if not group {
@@ -710,14 +707,14 @@
   header-rule: 0.45pt,
   group-digits: false,
   group-separator: ",",
+  round-unit: none,
 ) = {
   set text(size: size)
   set par(justify: false, first-line-indent: (amount: 0pt, all: true))
   let cols = if columns == auto { header.len() } else { columns }
   let format-cell(cell) = {
-    if group-digits == none { return cell }
     if type(cell) == str or type(cell) == int or type(cell) == float {
-      format-number(cell, group: group-digits, separator: group-separator)
+      format-number(cell, group: group-digits, separator: group-separator, round-unit: round-unit)
     } else {
       cell
     }
