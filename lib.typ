@@ -318,9 +318,9 @@
     ],
   )
 
-  // inline code style：只换等宽字体，不加填充盒。
-  // 填充盒（box/highlight）会让跨行的长代码把后续文字挤到第一行末尾，造成错位。
-  show raw.where(block: false): set text(font: font-mono, size: 0.92em, fill: luma(70))
+  // 行内代码：只换字体 + 深色，不加填充盒（填充盒会让跨行的长代码把后续文字挤到行末）。
+  // 不缩小字号：raw 本来就比中文窄，再缩会和正文基线错位。
+  show raw.where(block: false): set text(font: font-mono, fill: rgb("#a31515"))
 
   // code block style：底纹/行号/语言标签由 report 里的 codly 处理；
   // 这里只钉等宽字体（含 CJK 回退），避免中文在 code 里回落到比例字体。
@@ -557,7 +557,7 @@
       }
     }
     #show enum: it => {
-      let mw = 1.30em
+      let mw = 1em
       set par(
         first-line-indent: 0em,
         hanging-indent: list-indent + mw + list-gap,
@@ -601,6 +601,9 @@
       lang-position: top + left,
       aliases: ("pwsh": "bash", "powershell": "bash", "ps1": "bash"),
     )
+    // 边框：codly 本体只画底纹，没有描边；包一层 block 把语言标签与代码主体串成一个框。
+    // set block 作用于 codly 产生的网格，不吞内容。
+    #show: codly.line-set_(stroke: 0.6pt + luma(200), radius: 6pt)
     #show raw.where(block: true): codly.new
     #if toc {
       if toc-break {
