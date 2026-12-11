@@ -1,5 +1,11 @@
 # maxipst
 
+**maxipst** is a template for Chinese-language reports, built on top of
+[haxipst](https://github.com/haxibami/haxipst). It provides an A4 layout with Times New Roman +
+Noto Serif CJK SC, an automatic table of contents, three-line tables, Chinese figure/table caption
+prefixes, circled footnotes, and syntax-highlighted code blocks (via codly). The Chinese
+documentation below describes the defaults in detail.
+
 **中文报告排版的 Typst 模板** —— A4、思源宋体 + Times New Roman、自动目录、三线表、
 图表中文题注、圈号脚注、代码语法高亮。基于 [haxipst](https://github.com/haxibami/haxipst)
 改写并收成单文件。
