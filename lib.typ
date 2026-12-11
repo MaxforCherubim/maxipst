@@ -327,9 +327,20 @@
     ],
   )
 
-  // 行内代码：只换字体 + 深色，不加填充盒（填充盒会让跨行的长代码把后续文字挤到行末）。
-  // 不缩小字号：raw 本来就比中文窄，再缩会和正文基线错位。
-  show raw.where(block: false): set text(font: font-mono, fill: rgb("#a31515"))
+  // 行内代码：等宽字体 + 浅灰包裹框（与 codly 代码块的 thesis 底纹呼应）。
+  // 用 highlight 而不是 box：highlight 不截断断行，长路径能自然折行，
+  // 不会把后续文字挤到上一行末尾（box 方案的实测缺陷）。
+  // 字体要在 show 规则里显式 set：引文（楷体）里的 raw 否则会继承楷体，不再是等宽。
+  show raw.where(block: false): it => {
+    set text(font: font-mono)
+    highlight(
+      fill: luma(240),
+      radius: 2pt,
+      extent: 2.5pt,
+      top-edge: 0.85em,
+      bottom-edge: 0.15em,
+    )[#it]
+  }
 
   // code block style：底纹/行号/语言标签由 report 里的 codly 处理；
   // 这里只钉等宽字体（含 CJK 回退），避免中文在 code 里回落到比例字体。
@@ -553,17 +564,20 @@
     #set list(indent: 0em, body-indent: 0em, spacing: 0.45em)
     #set enum(indent: 0em, body-indent: 0em, spacing: 0.45em)
     #let list-gap = 0.40em
+    // 首行缩进用 h(list-indent) 显式给，不依赖 first-line-indent：
+    // 后者在「列表是段落第一个块」时（如引文里的第一条）会失效，导致首条不缩进；
+    // 显式 h 在任何位置都稳定，且折行自然回到左边界（h 不作用于折行后）。
     #show list: it => {
-      set par(first-line-indent: (amount: list-indent, all: false), spacing: spacing)
+      set par(first-line-indent: 0em, spacing: spacing)
       let mark = list-marker
       for child in it.children {
-        par[#mark#h(list-gap)#child.body]
+        par[#h(list-indent)#mark#h(list-gap)#child.body]
       }
     }
     #show enum: it => {
-      set par(first-line-indent: (amount: list-indent, all: false), spacing: spacing)
+      set par(first-line-indent: 0em, spacing: spacing)
       for (i, child) in it.children.enumerate() {
-        par[#numbering(it.numbering, i + 1)#h(list-gap)#child.body]
+        par[#h(list-indent)#numbering(it.numbering, i + 1)#h(list-gap)#child.body]
       }
     }
 
@@ -580,6 +594,8 @@
       )[
         // 必须在代码块里 set：直接写在内容块里不会作用到已有的 it.body 段落。
         // all: true —— 引文首段前面是块边界，all: false 时不会缩进。
+        // 但 enum/list 当**引文第一个块**时也不吃首行缩进（段落判断对块同样失效），
+        // 所以 show list/enum 里用 h(indent) 显式缩进首行，而不依赖 first-line-indent。
         #{
           set par(first-line-indent: (amount: indent, all: true), spacing: spacing)
           show linebreak: it => it + h(indent)
@@ -596,9 +612,21 @@
       text(size: font-size)[#h(0em)]
     }
 
-    // 代码块：codly 语法高亮 + 行号；不挂 codly-languages，不显示语言标签。
-    // 主题固定 thesis；aliases 把 Typst 未内置语法的语言映射到相近语法（例如 pwsh → bash）。
+    // 代码块：codly 语法高亮 + 行号；不挂 codly-languages，语言名用内置字段显示。
+    // 语言标签放左上角；aliases 把 Typst 未内置语法的语言映射到相近语法（例如 pwsh → bash）。
+    #show: codly.lang-set_(
+      languages: (
+        python: (name: "Python"),
+        typst: (name: "Typst"),
+        pwsh: (name: "PowerShell"),
+        powershell: (name: "PowerShell"),
+        bash: (name: "Bash"),
+        sh: (name: "Shell"),
+        text: (name: "Text"),
+      ),
+    )
     #show: codly.set_(
+      lang-position: top + left,
       aliases: ("pwsh": "bash", "powershell": "bash", "ps1": "bash"),
     )
     // 边框：codly 本体只画底纹，没有描边；包一层 block 让代码块有个完整边框。
@@ -656,8 +684,9 @@
 //   rule / header-rule  顶线、底线 / 表头线粗细
 //   group-digits  千分位：false（默认，不加）/ true（加）/ none（原样不动）
 //   group-separator 千分位符号，默认 ","
-//   round-unit    四舍五入到单位：none（默认，不改）/ 10000（万）/ 100000000（亿）；
-//                 返回字符串如 "1.23 万"。仅对纯数字生效。
+//   round-unit    四舍五入到单位：none（默认，不改）/ 10000（万）/ 100000000（亿），
+//                 也可传数组按列指定，如 (none, none, 10000, 10000)；
+//                 只对绝对值不小于单位的数生效，返回如 "177.03 万"。
 //
 // 千分位只作用于「数字、纯数字字符串」；内容（table.cell、混排文字）原样保留。
 #let format-number(
@@ -684,12 +713,27 @@
     intpart = intpart.slice(1)
   }
 
-  // 四舍五入到单位：例如 1234567 → "123.46 万"；小数位保留两位。
-  if round-unit != none and round-unit > 1 {
+  // 四舍五入到单位：例如 1770333 → "177.03 万"；小数固定两位。
+  // round-unit: "auto" 时自动选 亿（≥1 亿）或 万，否则用给定单位。
+  // 小到四舍五入后为 0.00 的数保持原样（如时长列 9、28），其余统一换算，保证整列口径一致。
+  let unit-value = if round-unit == "auto" {
+    if calc.abs(float(cleaned)) >= 100000000 { 100000000 } else { 10000 }
+  } else {
+    round-unit
+  }
+  if unit-value != none and unit-value > 1 {
     let num = float(sign + intpart + frac)
-    let rounded = calc.round(num / round-unit * 100) / 100
-    let unit = if round-unit == 10000 { "万" } else if round-unit == 100000000 { "亿" } else { str(round-unit) }
-    return str(rounded) + " " + unit
+    if calc.abs(num) >= unit-value * 0.005 {
+      let rounded = calc.round(num / unit-value * 100) / 100
+      let unit = if unit-value == 10000 { "万" } else if unit-value == 100000000 { "亿" } else { str(unit-value) }
+      let ps = str(rounded).split(".")
+      let ip = ps.at(0)
+      let fp = if ps.len() > 1 { ps.at(1) } else { "" }
+      fp = ("00").slice(0, 2 - fp.len()) + fp
+      return ip + "." + fp + " " + unit
+    }
+    // 低于单位时去掉原字符串里的千分位，避免同列一半有逗号一半是“万”
+    return sign + intpart + frac
   }
 
   if not group {
@@ -725,9 +769,11 @@
   set text(size: size)
   set par(justify: false, first-line-indent: (amount: 0pt, all: true))
   let cols = if columns == auto { header.len() } else { columns }
-  let format-cell(cell) = {
+  // round-unit 可传单个单位（全表）或数组（按列）；数组里缺的列按 none 处理。
+  let unit-at(c) = if type(round-unit) == array { round-unit.at(c, default: none) } else { round-unit }
+  let format-cell(cell, unit) = {
     if type(cell) == str or type(cell) == int or type(cell) == float {
-      format-number(cell, group: group-digits, separator: group-separator, round-unit: round-unit)
+      format-number(cell, group: group-digits, separator: group-separator, round-unit: unit)
     } else {
       cell
     }
@@ -744,7 +790,11 @@
       if header-align == auto { cell } else { table.cell(align: header-align.at(i, default: auto))[#cell] }
     })),
     table.hline(stroke: header-rule),
-    ..rows.flatten().map(format-cell),
+    ..rows.map(row => if type(row) == array {
+      row.enumerate().map(((c, cell)) => format-cell(cell, unit-at(c)))
+    } else {
+      row
+    }).flatten(),
     table.hline(stroke: rule),
   ))
 }

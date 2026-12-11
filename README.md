@@ -18,9 +18,9 @@
 - **引文**：`quote(block: true)` 使用楷体 + 左侧竖线，每个段落与硬换行后的行都首行缩进
   两个字，不做整块左右缩进。
 - **代码高亮**：基于 [codly](https://typst.app/universe/package/codly/) 的 `thesis` 主题，
-  按代码块标注的语言着色，左侧显示行号；不挂 codly-languages，不显示语言标签。
-  中文注释配等宽 CJK 回退字体。Typst 内置语法高亮不支持 PowerShell，模板把
-  `pwsh` / `powershell` 自动映射到 bash 语法着色。
+  按代码块标注的语言着色，左上角显示语言名，左侧显示行号；不依赖 codly-languages
+  （语言名用模板内置的小词典，可自行扩充）。中文注释配等宽 CJK 回退字体。Typst 内置语法高亮
+  不支持 PowerShell，模板把 `pwsh` / `powershell` 自动映射到 bash 语法着色。
 - **图表**：表格题注置顶，题注自动使用中文前缀“表”“图”，分隔符为全角空格。
 - **脚注**：圈号编号（①…⑳），注文序号与正文同号、悬挂缩进。
 - **组件**：`three-line-table()` 三线表（可选千分位）、`format-number()` 数字格式化、
@@ -99,7 +99,7 @@ typst compile main.typ
 #note[表注 / 图注，自动加粗“注：”前缀。]
 
 ```python
-# 代码块按标注语言高亮，右上角显示语言标签
+# 代码块按标注语言高亮（codly thesis 主题），左上角显示语言名
 def hello(name: str) -> str:
     return f"你好，{name}"
 ```
@@ -141,6 +141,7 @@ def hello(name: str) -> str:
     rows: (("合计", "1234567"),),
     size: 9pt,                         // 表内字号
     group-digits: true,                // 千分位：默认 false（不加）/ true（加）/ none（原样）
+    round-unit: 10000,                 // 千分位外再四舍五入到万：1770333 → 177.03 万
   ),
   caption: [三线表],
 )
@@ -153,6 +154,18 @@ def hello(name: str) -> str:
 已带分隔符的字符串会被去掉）。`true` 按三位分组，`none` 保持原样。只处理数字与纯数字字符串
 （`"1234567"`、`1234567`、`-9876543.21`），混排文字（`"≈ 1.2×10⁶"`、`"22:25–22:34"`）原样输出；
 单独格式化可调用 `format-number(value, group: true, separator: ",")`。
+
+`round-unit` 在此基础上把大数字按单位四舍五入（小数固定两位）：`10000` → `177.03 万`，
+`100000000` → `1.53 亿`；传 `"auto"` 时按数值自动选万或亿。也可传数组按列指定，
+例如 token 表跳过时长列：
+
+```typ
+#three-line-table(
+  header: ("轮次", "时长", "输入"),
+  rows: (("第一轮", "9", "1770333"),),
+  round-unit: (none, none, "auto"),   // 只对第三列换算
+)
+```
 
 ## 字体
 
