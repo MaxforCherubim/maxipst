@@ -52,7 +52,7 @@ typst compile main.typ
 
 然后在文档里：
 
-```typ
+```typ no-run
 #import "@local/maxipst:0.1.0": *
 ```
 
@@ -64,7 +64,7 @@ typst compile main.typ
 
 ## 用法
 
-```typ
+````typ no-run
 #import "@preview/maxipst:0.1.0": *
 
 // 脚注版式必须先挂载，再调用 report
@@ -108,7 +108,7 @@ def hello(name: str) -> str:
   引文用楷体并加左侧竖线，段落与硬换行后的行都首行缩进两个字。
   这是第二行，同样首行缩进。
 ]
-```
+````
 
 ### `report()` 参数速查
 
@@ -133,7 +133,7 @@ def hello(name: str) -> str:
 
 ### 组件
 
-```typ
+```typ no-run
 #figure(
   three-line-table(
     col-align: (left, right),          // 各列对齐
@@ -159,7 +159,7 @@ def hello(name: str) -> str:
 `100000000` → `1.53 亿`；传 `"auto"` 时按数值自动选万或亿。也可传数组按列指定，
 例如 token 表跳过时长列：
 
-```typ
+```typ no-run
 #three-line-table(
   header: ("轮次", "时长", "输入"),
   rows: (("第一轮", "9", "1770333"),),
@@ -237,11 +237,11 @@ gh pr create --repo typst/packages \
 
 提交前检查：
 
-- [ ] `typst.toml` 里 `name` / `version` 与目录名一致，`entrypoint` 存在
-- [ ] `template/main.typ` 使用 `@preview/maxipst:0.1.0` 导入（不要留 `@local`）
-- [ ] `thumbnail.png` 已更新
-- [ ] 不含 `report.*` 等私有文件，不含编译产物 PDF
-- [ ] `LICENSE` 保留了 haxipst 的版权声明
+- `typst.toml` 里 `name` / `version` 与目录名一致，`entrypoint` 存在
+- `template/main.typ` 使用 `@preview/maxipst:0.1.0` 导入（不要留 `@local`）
+- `thumbnail.png` 已更新
+- 不含 `report.*` 等私有文件，不含编译产物 PDF
+- `LICENSE` 保留了 haxipst 的版权声明
 
 ## 致谢
 
