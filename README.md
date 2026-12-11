@@ -1,7 +1,8 @@
 # maxipst
 
 **中文报告排版的 Typst 模板** —— A4、思源宋体 + Times New Roman、自动目录、三线表、
-图表中文题注、圈号脚注。基于 [haxipst](https://github.com/haxibami/haxipst) 改写并收成单文件。
+图表中文题注、圈号脚注、代码语法高亮。基于 [haxipst](https://github.com/haxibami/haxipst)
+改写并收成单文件。
 
 ![预览](thumbnail.png)
 
@@ -11,13 +12,23 @@
   中文 Noto Serif CJK SC；引号、破折号、连接号等中西共用标点统一交给中文字体。
 - **正文版式**：两端对齐、首行缩进 2em（列表后的段落同样缩进），`region: "cn"` 标点挤压；
   页底不留白，接受页末孤字。
-- **标题与目录**：两级标题自动编号（`1.`、`1.1.`），目录自然排在标题下方，正文紧跟目录
-  （需要三页分离时传 `toc-break: true`）。
-- **列表**：项目符号默认 `▪`，符号悬在缩进里，正文与首行缩进对齐，折行回到左边界。
+- **标题编号**：一级为 `1.`，二级及以下为 `1.1`、`1.1.1`（末级不带点）；目录自然排在标题下方，
+  正文紧跟目录（需要三页分离时传 `toc-break: true`）。
+- **列表**：序号或符号从 2em 处起排（含序号一起缩进两个字）；序号占固定宽度一列，
+  折行与序号后的正文对齐。
+- **引文**：`quote(block: true)` 使用楷体、左右各缩进两个字，引文内首行缩进两个字，署名右对齐。
+- **代码高亮**：基于 [codly](https://typst.app/universe/package/codly/)，按代码块标注的语言着色，
+  右上角显示语言标签，左侧显示行号；中文注释配等宽 CJK 回退字体。
 - **图表**：表格题注置顶，题注自动使用中文前缀“表”“图”，分隔符为全角空格。
 - **脚注**：圈号编号（①…⑳），注文序号与正文同号、悬挂缩进。
-- **组件**：`three-line-table()` 三线表、`note()` 表注/图注、`report-footnote-entry` 脚注版式。
+- **组件**：`three-line-table()` 三线表（可选千分位）、`format-number()` 数字格式化、
+  `note()` 表注/图注、`report-footnote-entry` 脚注版式。
 - **页脚**：左侧署名（可关）、右侧页码。
+
+## 依赖
+
+- Typst 0.15.0 及以上
+- `@preview/codly:2.0.0`、`@preview/codly-languages:0.1.8`（首次编译自动下载）
 
 ## 快速开始
 
@@ -84,6 +95,17 @@ typst compile main.typ
 )
 
 #note[表注 / 图注，自动加粗“注：”前缀。]
+
+```python
+# 代码块按标注语言高亮，右上角显示语言标签
+def hello(name: str) -> str:
+    return f"你好，{name}"
+```
+
+#quote(block: true)[
+  引文用楷体，左右各缩进两个字，引文内首行缩进两个字。
+  这是第二行，仍然与引文正文左缘对齐。
+]
 ```
 
 ### `report()` 参数速查
@@ -99,8 +121,8 @@ typst compile main.typ
 | `font-size` | `10pt` | 正文字号 |
 | `font-serif` / `font-sans` / `font-mono` / `font-emoji` | 见 `lib.typ` | 字体栈 |
 | `spacing` / `indent` | `1.15em` / `2em` | 段距、首行缩进 |
-| `list-indent` / `list-marker` | `2em` / `[▪]` | 列表起排位置与符号 |
-| `heading-numbering` | `"1.1."` | 标题编号格式 |
+| `list-indent` / `list-marker` | `2em` / `[▪]` | 列表序号/符号的起排位置与符号 |
+| `heading-numbering` | `"1.1."` | 标题编号格式；一级 `1.`，更深层级自动去掉末尾点 |
 | `title-size` | `1.5em` | 标题字号 |
 | `table-caption-position` | `top` | 表题注位置 |
 | `justify` | `true` | 两端对齐 |
@@ -114,8 +136,9 @@ typst compile main.typ
   three-line-table(
     col-align: (left, right),          // 各列对齐
     header: ("项目", "数值"),
-    rows: (("合计", "100"),),
+    rows: (("合计", "1234567"),),
     size: 9pt,                         // 表内字号
+    group-digits: true,                // 千分位：true 加 / false 去 / 不传原样
   ),
   caption: [三线表],
 )
@@ -124,12 +147,18 @@ typst compile main.typ
 `three-line-table` 支持 `columns`、`header-align`、`header-fill`、`inset`、`rule` 等参数，
 `rows` 里可混入 `table.cell(rowspan:)` 与 `table.hline()`。
 
+千分位只处理数字与纯数字字符串（`"1234567"`、`1234567`、`-9876543.21`），
+混排文字（`"≈ 1.2×10⁶"`、`"22:25–22:34"`）原样输出；单独格式化可调用
+`format-number(value, group: true, separator: ",")`。
+
 ## 字体
 
 模板按 Windows 环境配置：
 
-- 西文：**Times New Roman**；等宽：**Consolas** / DejaVu Sans Mono；Emoji：**Segoe UI Emoji**
+- 西文：**Times New Roman**；等宽：**Consolas** / DejaVu Sans Mono + 中文 **Microsoft YaHei**
+  （等宽字体没有汉字，缺少中文回退时汉字会回落到比例字体而被压扁）
 - 中文：**Noto Serif CJK SC**（请用静态字体，可变字体默认实例是 ExtraLight，不适合正文）
+- 引文：**KaiTi**（楷体）
 
 macOS / Linux 上需要安装对应字体，或通过 `font-serif` 等参数换成系统已有字体。
 跨平台字体栈还在完善中，欢迎反馈。

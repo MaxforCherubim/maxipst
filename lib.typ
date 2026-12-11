@@ -30,6 +30,14 @@
 //   - 页底不留白：costs: (widow: 0%, orphan: 0%)——默认 100% 会为躲孤行提前换页，
 //     页末出现整段空白（本模板选择接受页底孤字）。
 //   - 目录自然排在标题下方、正文紧跟目录，不强制分页（需要三页分离时才传 toc-break: true）。
+//   - 标题编号：一级 "1."，二级及以下 "1.1"（末级不带点）。
+//   - 列表：序号/符号从 2em 处起排（含序号一起缩进两字），折行与序号后的正文对齐。
+//   - 引文（block quote）：楷体，左右各缩进 2em，引文内首行缩进 2em。
+//   - 代码块：codly 语法高亮 + 行号 + 语言标签（codly-languages）。
+
+// 代码高亮：codly 负责语法着色、行号与语言标签；codly-languages 提供语言名与图标。
+#import "@preview/codly:2.0.0" as codly
+#import "@preview/codly-languages:0.1.8": codly-languages
 
 // ============ PDF 元数据 ============
 
@@ -81,6 +89,7 @@
         #prefix
         #if it.numbering != none {
           counter(heading).display()
+          h(0.6em)
         }
         #it.body
       ]
@@ -338,15 +347,9 @@
     )[#it]
   }
 
-  // code block style
-  show raw.where(block: true): it => {
-    set text(font: font-mono)
-    block(
-      fill: luma(240),
-      inset: 10pt,
-      radius: 4pt,
-    )[#it]
-  }
+  // code block style：底纹/行号/语言标签由 report 里的 codly 处理；
+  // 这里只钉等宽字体（含 CJK 回退），避免中文在 code 里回落到比例字体。
+  show raw.where(block: true): set text(font: font-mono)
 
   // link style
   show link: it => {
@@ -385,6 +388,18 @@
 #let report-font-mono = (
   "Consolas",
   "DejaVu Sans Mono",
+  // CJK 回退：Consolas / DejaVu Sans Mono 都没有汉字，缺了这行中文会回落到
+  // 比例字体而被压扁。Microsoft YaHei 与西文等宽字体并列时观感一致。
+  "Microsoft YaHei",
+)
+
+// 引文（quote）用楷体：中文传统里长引文以楷体区别于正文宋体；
+// 西文仍用 Times New Roman，引号/破折号等共用标点交给中文楷体。
+#let report-font-kaishu = (
+  (name: "Times New Roman", covers: "latin-in-cjk"),
+  "KaiTi",
+  "STKaiti",
+  "FZKai-Z03S",
 )
 
 #let report-font-emoji = (
@@ -410,9 +425,27 @@
   )
 }
 
+// 标题编号规则：一级带末尾的点（"1."），更深层级去掉末尾的点（"1.1"、"1.1.1"）。
+// 也接受自定义函数 (..nums) => ...，可直接传给 heading-numbering。
+#let heading-numbering-fn(pattern) = {
+  if type(pattern) == function {
+    pattern
+  } else if type(pattern) == str {
+    (..nums) => {
+      let p = pattern
+      if nums.len() > 1 and p.ends-with(".") {
+        p = p.slice(0, -1)
+      }
+      numbering(p, ..nums)
+    }
+  } else {
+    pattern
+  }
+}
+
 // 报告版式：建立在 resume 的页面与标题排版之上，补齐中文报告的常用约定。
 // 默认值即本模板推荐的报告版式：A4、TNR + Noto Serif CJK SC、一级标题 "1."、
-// 二级标题 "1.1."、正文首行缩进 2em（含列表后的段落）、表格题注置顶、自动生成两级目录。
+// 二级标题 "1.1"、正文首行缩进 2em（含列表后的段落）、表格题注置顶、自动生成两级目录。
 #let report(
   // --- 文档信息 ---
   title: none,
@@ -453,6 +486,7 @@
   // 备选：▸（U+25B8 小三角，更有指向感）、•（U+2022 圆点，最保守）、◆（U+25C6 菱形，偏重）。
   list-marker: [▪],
   heading-inset: 0.35em,
+  // 一级标题 "1."，二级及以下 "1.1"、"1.1.1"（末级不带点）。传函数可完全自定义。
   heading-numbering: "1.1.",
   title-size: 1.5em,
   table-caption-position: top,
@@ -516,7 +550,8 @@
     // 中文本身没有断词规则，CJK 仍按字断行；带短横线的英文词（state-of-the-art）
     // 恰好断在已有短横线处，不会多补一个。
     #set text(lang: "en", hyphenate: true)
-    #set heading(numbering: heading-numbering)
+    // 标题编号：一级 "1."，二级及以下 "1.1"、"1.1.1"（末级不带点）。
+    #set heading(numbering: heading-numbering-fn(heading-numbering))
     // 脚注用圈号（①…⑳），中文语境下比上标数字更清楚；超过 20 条会没有字形，多脚注文档改成 "1"。
     #set footnote(numbering: "①")
     // 脚注版式（序号正常字号、悬挂缩进）由调用方挂载的
@@ -528,33 +563,63 @@
     #show figure.where(kind: table): set figure.caption(separator: [　])
     #show figure.where(kind: image): set figure(supplement: [图])
     #show figure.where(kind: image): set figure.caption(separator: [　])
-    // 列表版式：条目只做首行缩进，且"缩进算到文字"——符号悬在缩进里，正文正好落在 2em 上，
-    // 折行回到左边界。
-    // 做法：符号放进固定宽度的右对齐盒子里（prefix），首行缩进 = list-indent - prefix，
-    // 于是文字左边缘刚好在 list-indent，和正文首行缩进对齐；符号只占左边那点空隙。
+    // 列表版式：序号/符号从 list-indent（默认 2em）处起排——即「含序号一起」缩进两个字；
+    // 序号占固定宽度的一列，正文紧接其后，折行与正文左缘对齐（悬挂缩进）。
     #set par(justify: justify, first-line-indent: (amount: indent, all: false))
     #set list(indent: 0em, body-indent: 0em, spacing: 0.45em)
     #set enum(indent: 0em, body-indent: 0em, spacing: 0.45em)
-    #let list-prefix(mark, mw) = box(width: mw, align(right, mark))
+    #let list-gap = 0.40em
     #show list: it => {
-      let mw = 0.80em
-      let gap = 0.40em
-      let lead = if list-indent > (mw + gap) { list-indent - mw - gap } else { 0em }
-      set par(first-line-indent: (amount: lead, all: true), spacing: spacing)
+      let mw = 1em
+      set par(
+        first-line-indent: 0em,
+        hanging-indent: list-indent + mw + list-gap,
+        spacing: spacing,
+      )
       let mark = list-marker
       for child in it.children {
-        par[#list-prefix(mark, mw)#h(gap)#child.body]
+        par[#h(list-indent)#box(width: mw, align(left, mark))#h(list-gap)#child.body]
       }
     }
     #show enum: it => {
       let mw = 1.30em
-      let gap = 0.40em
-      let lead = if list-indent > (mw + gap) { list-indent - mw - gap } else { 0em }
-      set par(first-line-indent: (amount: lead, all: true), spacing: spacing)
+      set par(
+        first-line-indent: 0em,
+        hanging-indent: list-indent + mw + list-gap,
+        spacing: spacing,
+      )
       for (i, child) in it.children.enumerate() {
-        par[#list-prefix(numbering(it.numbering, i + 1), mw)#h(gap)#child.body]
+        par[#h(list-indent)#box(width: mw, align(left, numbering(it.numbering, i + 1)))#h(list-gap)#child.body]
       }
     }
+
+    // 引文（block quote）：中文传统排法——用楷体区别于正文宋体，左右各缩进两个字；
+    // 引文内段落仍按正文首行缩进两个字，署名右对齐并前置破折号。
+    #show quote.where(block: true): it => {
+      set text(font: report-font-kaishu)
+      block(
+        width: 100%,
+        inset: (left: 2em, right: 2em),
+        above: 0.8em,
+        below: 0.8em,
+      )[
+        // 必须在代码块里 set：直接写在内容块里不会作用到已有的 it.body 段落。
+        // all: true —— 引文首段前面是块边界，all: false 时不会缩进。
+        #{
+          set par(first-line-indent: (amount: indent, all: true))
+          it.body
+        }
+        #if it.attribution != none {
+          v(0.3em, weak: true)
+          align(right)[——#it.attribution]
+        }
+      ]
+    }
+
+    // 代码块：codly 语法高亮 + 行号 + 语言标签（语言名与图标来自 codly-languages）。
+    // 未标注语言的代码块不显示标签；等宽字体与 CJK 回退在 resume 里统一设置。
+    #show: codly.lang-set_(languages: codly-languages)
+    #show raw.where(block: true): codly.new
     #if toc {
       if toc-break {
         pagebreak()
@@ -605,6 +670,48 @@
 //   inset      单元格内边距
 //   header-fill 表头底色
 //   rule / header-rule  顶线、底线 / 表头线粗细
+//   group-digits  千分位：none（默认，原样输出）/ true（三位分组）/ false（去掉已有分组）
+//   group-separator 千分位符号，默认 ","
+//
+// 千分位只作用于「数字、纯数字字符串」；内容（table.cell、混排文字）原样保留。
+#let format-number(
+  value,
+  group: true,
+  separator: ",",
+) = {
+  let s = str(value)
+  let cleaned = s
+  for ch in (",", "，", " ", "\u{00A0}", "'") {
+    cleaned = cleaned.replace(ch, "")
+  }
+  if cleaned.match(regex("^[+-]?[0-9]+(\.[0-9]+)?$")) == none {
+    return value
+  }
+
+  let parts = cleaned.split(".")
+  let intpart = parts.at(0)
+  let frac = if parts.len() > 1 { "." + parts.at(1) } else { "" }
+  let sign = ""
+  if intpart.starts-with("-") or intpart.starts-with("+") {
+    sign = intpart.slice(0, 1)
+    intpart = intpart.slice(1)
+  }
+
+  if not group {
+    return sign + intpart + frac
+  }
+
+  let n = intpart.len()
+  let out = ""
+  for i in range(n) {
+    if i > 0 and calc.rem(n - i, 3) == 0 {
+      out += separator
+    }
+    out += intpart.at(i)
+  }
+  sign + out + frac
+}
+
 #let three-line-table(
   columns: auto,
   header: (),
@@ -616,10 +723,20 @@
   header-fill: luma(243),
   rule: 0.8pt,
   header-rule: 0.45pt,
+  group-digits: none,
+  group-separator: ",",
 ) = {
   set text(size: size)
   set par(justify: false, first-line-indent: (amount: 0pt, all: true))
   let cols = if columns == auto { header.len() } else { columns }
+  let format-cell(cell) = {
+    if group-digits == none { return cell }
+    if type(cell) == str or type(cell) == int or type(cell) == float {
+      format-number(cell, group: group-digits, separator: group-separator)
+    } else {
+      cell
+    }
+  }
   align(center, table(
     columns: cols,
     align: col-align,
@@ -632,7 +749,7 @@
       if header-align == auto { cell } else { table.cell(align: header-align.at(i, default: auto))[#cell] }
     })),
     table.hline(stroke: header-rule),
-    ..rows.flatten(),
+    ..rows.flatten().map(format-cell),
     table.hline(stroke: rule),
   ))
 }
