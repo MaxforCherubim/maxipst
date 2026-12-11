@@ -156,6 +156,9 @@ def hello(name: str) -> str:
 `three-line-table` 支持 `columns`、`header-align`、`header-fill`、`inset`、`rule` 等参数，
 `rows` 里可混入 `table.cell(rowspan:)` 与 `table.hline()`。
 
+列宽默认按内容自适应（`columns: auto`，整表居中，长单元格会自动换行）；需要撑满版心时传
+`columns: (1fr, 1fr, …)` 或 `(1fr, 2fr, …)`。不传表头时按第一行数据推断列数。
+
 千分位默认关闭（`group-digits` 不传等同于 `false`，数字不加分隔符；`"1,234"` 这类
 已带分隔符的字符串会被去掉）。`true` 按三位分组，`none` 保持原样。只处理数字与纯数字字符串
 （`"1234567"`、`1234567`、`-9876543.21`），混排文字（`"≈ 1.2×10⁶"`、`"22:25–22:34"`）原样输出；

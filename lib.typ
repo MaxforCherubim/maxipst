@@ -768,7 +768,15 @@
 ) = {
   set text(size: size)
   set par(justify: false, first-line-indent: (amount: 0pt, all: true))
-  let cols = if columns == auto { header.len() } else { columns }
+  // 列数：优先按表头推断；没有表头时按第一行数据推断。
+  // （之前只看 header.len()，不传 header 时 columns: auto 会得到 0 列并报错。）
+  let first-row-cols = if rows.len() > 0 and type(rows.at(0)) == array { rows.at(0).len() } else { 1 }
+  let cols = if columns == auto {
+    if header.len() > 0 { header.len() } else { first-row-cols }
+  } else {
+    columns
+  }
+  let has-header = header.len() > 0
   // round-unit 可传单个单位（全表）或数组（按列）；数组里缺的列按 none 处理。
   let unit-at(c) = if type(round-unit) == array { round-unit.at(c, default: none) } else { round-unit }
   let format-cell(cell, unit) = {
@@ -778,18 +786,18 @@
       cell
     }
   }
+  let header-cells = table.header(..header.enumerate().map(((i, h)) => {
+    let cell = text(weight: "bold")[#h]
+    if header-align == auto { cell } else { table.cell(align: header-align.at(i, default: auto))[#cell] }
+  }))
   align(center, table(
     columns: cols,
     align: col-align,
     stroke: none,
     inset: inset,
-    fill: (x, y) => if y == 0 { header-fill } else { none },
+    fill: (x, y) => if has-header and y == 0 { header-fill } else { none },
     table.hline(stroke: rule),
-    table.header(..header.enumerate().map(((i, h)) => {
-      let cell = text(weight: "bold")[#h]
-      if header-align == auto { cell } else { table.cell(align: header-align.at(i, default: auto))[#cell] }
-    })),
-    table.hline(stroke: header-rule),
+    ..(if has-header { (header-cells, table.hline(stroke: header-rule)) } else { () }),
     ..rows.map(row => if type(row) == array {
       row.enumerate().map(((c, cell)) => format-cell(cell, unit-at(c)))
     } else {
